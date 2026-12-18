@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens related results</title>
+<main><div componentkey="SearchResultsMainContent"></div></main>
+<pre id="result">RUNNING</pre>
+<script>
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.removeItem('job-lens:v1');
+  history.replaceState(null, '', '/jobs/search-results/?keywords=React%20remote');
+  const results = document.querySelector('main > div');
+  function add(id, title, mode = 'Remote') {
+    const card = document.createElement('div');
+    card.setAttribute('componentkey', 'job-card-component-ref-' + id);
+    card.innerHTML = '<p>' + title + '</p><p>Studio ' + id + '</p><p>Warsaw (' + mode + ')</p>';
+    results.append(card);
+    return card;
+  }
+  const exact = add(101, 'Java Engineer', 'Hybrid');
+  const banner = document.createElement('p');
+  banner.textContent = 'We found more results related to your search that may not be exact matches, but could still be a great fit.';
+  results.append(banner);
+  const react = add(102,'React Engineer'), spaced = add(103,'Full Stack Engineer');
+  const dash = add(104,'Full-stack Developer'), hybrid = add(105,'React Developer','Hybrid');
+  const other = add(106,'Java Engineer');
+</script>
+<script src="/smart.js"></script>
+<script src="/salary.js"></script>
+<script src="/history.js"></script>
+<script src="/cards.js"></script>
+<script src="/requirements.js"></script>
+<script src="/conditions.js"></script>
+<script src="/analysis.js"></script>
+<script src="/panel.js"></script>
+<script src="/related.js"></script>
+<script src="/profiles.js"></script>
+<script src="/linkedin-jobs.user.js"></script>
+<script>
+(async () => {
+  const failures = [];
+  const expect = (ok, stage) => { if (!ok) failures.push(stage); };
+  const field = key => document.querySelector('#job-lens [name="' + key + '"]');
+  async function check(stage, hidden = []) {
+    await new Promise(resolve => setTimeout(resolve, 200));
+    for (const card of results.querySelectorAll(':scope > [componentkey]')) {
+      expect((getComputedStyle(card).display === 'none') === hidden.includes(card), stage + ' ' + card.getAttribute('componentkey'));
+    }
+  }
+  await check('initial', [hybrid,other]);
+  const frontend=add(115,'Senior Front‑End Developer');
+  const unrelated=add(116,'Backend Developer');
+  await check('React includes Frontend',[hybrid,other,unrelated]);
+  expect(!frontend.querySelector('[data-jl-extras]')?.textContent.includes('React'),'no invented React badge');
+  frontend.remove(); unrelated.remove();
+  const on = field('relatedOn'), words = field('relatedWords'), mode = field('relatedMode');
+  expect(on.checked && words.value === 'React, Fullstack' && mode.value === 'auto', 'defaults');
+  other.querySelector('p').firstChild.data = 'React Native Engineer';
+  await check('mutation', [hybrid]);
+  mode.value = 'any';
+  mode.dispatchEvent(new Event('input',{bubbles:true}));
+  mode.dispatchEvent(new Event('change',{bubbles:true}));
+  await check('any');
+  words.value = 'Java, Python';
+  words.dispatchEvent(new Event('input',{bubbles:true}));
+  await check('custom', [react,spaced,dash,hybrid,other]);
+  on.click();
+  await check('disabled');
+  words.value = 'React, Fullstack';
+  words.dispatchEvent(new Event('input',{bubbles:true}));
+  mode.value = 'auto';
+  mode.dispatchEvent(new Event('input',{bubbles:true}));
+  mode.dispatchEvent(new Event('change',{bubbles:true}));
+  on.click();
+  await check('restored', [hybrid]);
+  history.replaceState(null,'','?keywords=React%20remote&f_WT=3');
+  results.replaceChild(banner.cloneNode(true),banner);
+  await check('hybrid overrides query',[react,spaced,dash,other]);
+  history.replaceState(null,'','?keywords=React%20remote');
+  results.replaceChild(banner,results.querySelector(':scope > p'));
+  await check('back to remote',[hybrid]);
+  history.replaceState(null,'','?keywords=React%20remote&start=25');
+  results.replaceChildren();
+  const next = add(126,'Java Engineer');
+  add(127,'React Developer');
+  await check('continuation',[next]);
+  history.replaceState(null,'','?keywords=Python%20remote');
+  await check('reset');
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'ERROR ' + error.stack);
+</script>

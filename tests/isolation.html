@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens mode isolation</title>
+<style>main p{margin:0}</style>
+<main></main>
+<pre id="result">RUNNING</pre>
+<script>
+  for (const storage of [localStorage,sessionStorage]) {
+    for (const key of Object.keys(storage)) if (key.startsWith('job-lens:')) storage.removeItem(key);
+  }
+  localStorage.setItem('job-lens:v1',JSON.stringify({
+    hideViewed:true,onlyNew:true,simpleMode:false,simpleViewed:true,simpleInstant:false
+  }));
+  localStorage.setItem('job-lens:opened:v1','["101"]');
+  localStorage.setItem('job-lens:seen:v1','["105"]');
+  history.replaceState(null,'','/jobs/search-results/?currentJobId=102');
+  const cards = new Map();
+  ['React','Frontend','Full Stack','Web','UI','Ruby'].forEach((tech,index) => {
+    const id = 101 + index;
+    const card = document.createElement('div');
+    card.setAttribute('componentkey','job-card-component-ref-' + id);
+    card.innerHTML = '<p>' + tech + ' Developer</p><p>Studio ' + id + '</p><p>Saved</p>';
+    document.querySelector('main').append(card);
+    cards.set(id,card);
+  });
+</script>
+<script src="/smart.js?isolation=1"></script>
+<script src="/requirements.js?isolation=1"></script>
+<script src="/conditions.js?isolation=1"></script>
+<script src="/analysis.js?isolation=1"></script>
+<script src="/panel.js?isolation=1"></script>
+<script src="/salary.js?isolation=1"></script>
+<script src="/history.js?isolation=1"></script>
+<script src="/cards.js?isolation=1"></script>
+<script src="/related.js?isolation=1"></script>
+<script src="/profiles.js?isolation=1"></script>
+<script src="/linkedin-jobs.user.js?isolation=1"></script>
+<script>
+(async () => {
+  const failures = [];
+  const mode = simple => document.querySelector('#job-lens .jl-mode button:' + (simple ? 'first' : 'last') + '-child').click();
+  const advancedHistory = () => JSON.stringify(['seen','opened'].map(key => localStorage.getItem('job-lens:' + key + ':v1')));
+  const input = () => document.querySelector('#job-lens textarea[name=simpleExcludeList]');
+  async function check(stage,hidden) {
+    await new Promise(resolve => setTimeout(resolve,350));
+    for (const [id,card] of cards) {
+      if ((getComputedStyle(card).display === 'none') !== hidden.includes(id)) failures.push(stage + ' ' + id);
+    }
+  }
+  await check('advanced',[101,105]);
+  const before = advancedHistory();
+  mode(true);
+  await check('simple',[]);
+  cards.get(103).click();
+  history.pushState(null,'','?currentJobId=103');
+  await check('first selection',[102]);
+  cards.get(104).click();
+  history.pushState(null,'','?currentJobId=104');
+  await check('second selection',[102,103]);
+  input().value = 'Ruby';
+  input().dispatchEvent(new Event('input',{bubbles:true}));
+  await check('simple exclusions',[102,103,106]);
+  if (advancedHistory() !== before) failures.push('simple changed advanced history');
+  mode(false);
+  await check('advanced restored',[101,105]);
+  document.querySelector('#job-lens [data-profile=frontend]').click();
+  await new Promise(resolve => setTimeout(resolve,220));
+  mode(true);
+  await check('simple after profile change',[102,103,106]);
+  if (input().value !== 'Ruby') failures.push('simple list changed with advanced profile');
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

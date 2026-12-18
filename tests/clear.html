@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens clear history</title>
+<style>main p{margin:0}main>div{min-height:44px}</style>
+<main></main>
+<pre id="result">RUNNING</pre>
+<script>
+  const bucketKeys = () => Object.keys(localStorage).filter(key => key.startsWith('job-lens:history:v1:'));
+  for (const key of bucketKeys()) localStorage.removeItem(key);
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.setItem('job-lens:v1','{"onlyNew":true}');
+  localStorage.setItem('job-lens:seen:v1','["101"]');
+  history.replaceState(null, '', '/jobs/search-results/');
+  const addCard = id => {
+    const card = document.createElement('div');
+    card.setAttribute('componentkey','job-card-component-ref-' + id);
+    card.innerHTML = '<p>Developer ' + id + '</p><p>Studio ' + id + '</p><p>Remote</p>';
+    document.querySelector('main').append(card);
+    return card;
+  };
+  const oldCard = addCard(101), reused = addCard(102);
+  addCard(103);
+</script>
+<script src="/smart.js?reset=075"></script>
+<script src="/requirements.js?reset=075"></script>
+<script src="/conditions.js?reset=075"></script>
+<script src="/analysis.js?reset=075"></script>
+<script src="/panel.js?reset=075"></script>
+<script src="/salary.js?reset=075"></script>
+<script src="/history.js?reset=075"></script>
+<script src="/cards.js?reset=075"></script>
+<script src="/related.js?reset=075"></script>
+<script src="/profiles.js?reset=075"></script>
+<script src="/linkedin-jobs.user.js?reset=075"></script>
+<script>
+(async () => {
+  const failures = [];
+  const wait = () => new Promise(resolve => setTimeout(resolve,600));
+  const clearButton = () => [...document.querySelectorAll('#job-lens button')].find(b => b.textContent.startsWith('Clear history'));
+  function check(stage, ids) {
+    const actual = JSON.parse(localStorage.getItem('job-lens:seen:v1') || '[]').sort();
+    if (actual.join() !== ids.join() || !clearButton().textContent.includes('(' + ids.length + ')'))
+      failures.push(stage + ' count ' + actual + ' ' + clearButton().textContent);
+    if ((getComputedStyle(oldCard).display === 'none') !== ids.includes('101')) failures.push(stage + ' hidden');
+    if (!ids.length && bucketKeys().some(k => JSON.parse(localStorage.getItem(k)).length)) failures.push(stage + ' buckets');
+  }
+  await wait();
+  check('initial',['101','102','103']);
+  const original = window.confirm;
+  try {
+    window.confirm = () => false;
+    clearButton().click();
+    await wait();
+    check('cancel',['101','102','103']);
+    window.confirm = () => true;
+    clearButton().click();
+    await wait();
+    check('clear',[]);
+    const feedback=document.querySelector('#job-lens [role=status]');
+    if (!feedback || feedback.hidden || !feedback.textContent.includes('History cleared')) failures.push('feedback');
+  } finally { window.confirm = original; }
+  const noise = document.createElement('aside');
+  document.body.append(noise);
+  for (let i=0;i<3;i++) {
+    noise.textContent = String(i);
+    await new Promise(resolve => setTimeout(resolve,120));
+  }
+  reused.replaceWith(reused.cloneNode(true));
+  await wait();
+  check('reused',[]);
+  addCard(104);
+  await wait();
+  check('new',['104']);
+  oldCard.style.transform='translateY(200vh)';
+  await wait();
+  oldCard.style.transform='';
+  await wait();
+  const afterScroll=JSON.parse(localStorage.getItem('job-lens:seen:v1')).sort();
+  if (afterScroll.join()!=='101,104') failures.push('return to screen '+afterScroll);
+  localStorage.setItem('job-lens:seen:v1','[]');
+  for(const key of bucketKeys()){
+    localStorage.setItem(key,'[]');
+    window.dispatchEvent(new StorageEvent('storage',{key,newValue:'[]'}));
+  }
+  window.dispatchEvent(new StorageEvent('storage',{key:'job-lens:seen:v1',newValue:'[]'}));
+  await wait();
+  check('remote clear',[]);
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens navigation checks</title>
+<script>history.replaceState(null, '', '/feed/');</script>
+<script src="/smart.js"></script>
+<script src="/salary.js"></script>
+<script src="/history.js"></script>
+<script src="/cards.js"></script>
+<script src="/requirements.js"></script>
+<script src="/conditions.js"></script>
+<script src="/analysis.js"></script>
+<script src="/panel.js"></script>
+<script src="/related.js"></script>
+<script src="/profiles.js"></script>
+<script src="/linkedin-jobs.user.js"></script>
+<pre id="result">RUNNING</pre>
+<script>
+(async () => {
+  const output = document.getElementById('result');
+  const failures = [];
+  async function check(path, expected) {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const count = document.querySelectorAll('#job-lens').length;
+    if (location.pathname !== path || count !== expected)
+      failures.push(path + ' expected ' + expected + ', got ' + count + ' on ' + location.pathname);
+  }
+  await check('/feed/', 0);
+  history.pushState(null, '', '/jobs/search-results/');
+  await check('/jobs/search-results/', 1);
+  history.back();
+  await check('/feed/', 0);
+  history.pushState(null, '', '/jobs/search/');
+  await check('/jobs/search/', 1);
+  document.body.replaceChildren(output, document.createElement('main'));
+  await check('/jobs/search/', 1);
+  output.textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

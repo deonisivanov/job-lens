@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens full reset</title>
+<main>
+  <div componentkey="job-card-component-ref-101"><p>React Developer</p><p>Studio A</p><p>Applied</p></div>
+  <div componentkey="job-card-component-ref-102"><p>Frontend Engineer</p><p>Studio B</p><p>Viewed</p></div>
+</main>
+<pre id="result">RUNNING</pre>
+<script>
+  const fixtureStores = [localStorage,sessionStorage];
+  for (const storage of fixtureStores) {
+    for (const key of Object.keys(storage)) if (key.startsWith('job-lens:')) storage.removeItem(key);
+    storage.setItem('job-lens-other:fixture','keep');
+  }
+  localStorage.setItem('job-lens:v1',JSON.stringify({hideViewed:true,hideApplied:false,excludeCompaniesList:'FixtureCompany'}));
+  localStorage.setItem('job-lens:seen:v1','["999"]');
+  history.replaceState(null,'','/jobs/search-results/?keywords=react');
+</script>
+<script src="/smart.js?reset=all2"></script>
+<script src="/requirements.js?reset=all2"></script>
+<script src="/conditions.js?reset=all2"></script>
+<script src="/analysis.js?reset=all2"></script>
+<script src="/panel.js?reset=all2"></script>
+<script src="/salary.js?reset=all2"></script>
+<script src="/history.js?reset=all2"></script>
+<script src="/cards.js?reset=all2"></script>
+<script src="/related.js?reset=all2"></script>
+<script src="/profiles.js?reset=all2"></script>
+<script src="/linkedin-jobs.user.js?reset=all2"></script>
+<script>
+(async () => {
+  const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+  const panel = () => document.querySelector('#job-lens');
+  const field = key => panel().querySelector('[name="' + key + '"]');
+  const mode = simple => panel().querySelector('.jl-mode button:' + (simple ? 'first' : 'last') + '-child');
+  const button = text => [...panel().querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text));
+  const expect = (ok, label) => { if (!ok) throw Error(label); };
+  const snapshot = () => JSON.stringify(fixtureStores.map(s => Object.keys(s).sort().map(k => [k,s.getItem(k)])));
+  const sibling=document.createElement('iframe');
+  const ready=new Promise(resolve=>sibling.onload=resolve);
+  sibling.src='/tests/reset-peer.html';
+  document.body.prepend(sibling);
+  await ready;
+  const peer=sibling.contentDocument;
+  expect(peer.querySelector('#job-lens'),'second tab started');
+  const nativeConfirm = window.confirm;
+  await wait(500);
+  try {
+    for (const simple of [false,true]) {
+      panel().open = true;
+      const promptName=window.prompt;
+      window.prompt=()=> 'FixtureCompany';
+      try { button('+ Create').click(); } finally { window.prompt=promptName; }
+      expect(panel().querySelectorAll('[data-profile]').length===5,'custom profile');
+      if (simple) {
+        mode(true).click();
+        field('simpleInstant').click();
+        field('simplePromoted').click();
+      }
+      await wait(250);
+      expect(mode(simple).getAttribute('aria-pressed') === 'true','starting mode ' + simple);
+      for (const storage of fixtureStores) storage.setItem('job-lens:fixture:v1','old');
+      localStorage.setItem('job-lens:marks:v1:102','{"star":true}');
+      localStorage.setItem('job-lens:interviews:v1','["FixtureCompany"]');
+      localStorage.setItem('job-lens:history:v1:31','[["999",1,"FixtureCompany"]]');
+      sessionStorage.setItem('job-lens:active:v1','frontend');
+      const reset = button('Reset all');
+      expect(reset?.getClientRects().length,'reset visible in mode ' + simple);
+      const before = snapshot();
+      let prompts = 0;
+      window.confirm = () => { prompts++; return false; };
+      reset.click();
+      await wait(200);
+      expect(prompts === 1 && snapshot() === before,'cancelled reset');
+      window.confirm = () => { prompts++; return true; };
+      button('Reset all').click();
+      await wait(650);
+      expect(prompts === 2,'confirmed reset');
+      expect(peer.querySelector('[name=hideApplied]').checked,'second tab defaults');
+      expect(peer.querySelectorAll('[data-profile]').length===4,'second tab profiles');
+      expect(mode(false).getAttribute('aria-pressed') === 'true','advanced restored');
+      expect(panel().querySelectorAll('[data-profile]').length===4,'builtins restored');
+      expect(field('enabled').checked && field('hideApplied').checked && !field('hideViewed').checked,'default filters');
+      expect(!field('simpleInstant').checked && field('simplePromoted').getAttribute('aria-pressed') === 'false','simple defaults');
+      expect(!field('excludeCompaniesList').value,'custom settings cleared');
+      expect(button('Clear history').textContent.includes('(0)'),'no recount');
+      const [applied,viewed] = document.querySelectorAll('main > div');
+      expect(getComputedStyle(applied).display === 'none' && getComputedStyle(viewed).display !== 'none','same-page defaults');
+      for (const storage of fixtureStores) {
+        expect(storage.getItem('job-lens-other:fixture') === 'keep','unrelated data');
+        for (const key of Object.keys(storage).filter(k => k.startsWith('job-lens:'))) {
+          const value = storage.getItem(key);
+          if (key.startsWith('job-lens:reset')) continue;
+          if (key === 'job-lens:mode:v1' && value === 'false') continue;
+          if (key === 'job-lens:active:v1' && value === 'main') continue;
+          if (['job-lens:v1','job-lens:profiles:v1'].includes(key)) {
+            expect(!value.includes('FixtureCompany'),'old profile settings');
+            continue;
+          }
+          expect(value === '[]' || value === '{}','leftover ' + key + ' ' + value);
+        }
+      }
+    }
+  } finally { window.confirm = nativeConfirm; }
+  document.getElementById('result').textContent = 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

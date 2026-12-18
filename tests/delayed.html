@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens delayed selection</title>
+<main>
+  <div componentkey="job-card-component-ref-101"><p>React Developer</p><p>A</p><p>Viewed</p></div>
+  <div componentkey="job-card-component-ref-102"><p>Frontend Developer</p><p>B</p><p>Saved</p></div>
+  <div componentkey="job-card-component-ref-103"><p>Web Developer</p><p>C</p><p>Saved</p></div>
+</main>
+<pre id="result">RUNNING</pre>
+<script>
+  for (const storage of [localStorage,sessionStorage]) {
+    for (const key of Object.keys(storage)) if (key.startsWith('job-lens:')) storage.removeItem(key);
+  }
+  localStorage.setItem('job-lens:v1',JSON.stringify({
+    simpleMode:true,simpleApplied:true,simpleViewed:true,simpleInstant:false
+  }));
+  history.replaceState(null,'','/jobs/search-results/?currentJobId=101');
+</script>
+<script src="/smart.js?delayed=2"></script>
+<script src="/requirements.js?delayed=2"></script>
+<script src="/conditions.js?delayed=2"></script>
+<script src="/analysis.js?delayed=2"></script>
+<script src="/panel.js?delayed=2"></script>
+<script src="/salary.js?delayed=2"></script>
+<script src="/history.js?delayed=2"></script>
+<script src="/cards.js?delayed=2"></script>
+<script src="/related.js?delayed=2"></script>
+<script src="/profiles.js?delayed=2"></script>
+<script src="/linkedin-jobs.user.js?delayed=2"></script>
+<script>
+(async () => {
+  const failures = [];
+  const card = id => document.querySelector('[componentkey="job-card-component-ref-' + id + '"]');
+  const toggle = name => document.querySelector('#job-lens [name="' + name + '"]').click();
+  function open(id, status) {
+    card(id).click();
+    card(id).querySelector('p:nth-child(3)').textContent = status;
+  }
+  async function check(stage,hidden) {
+    await new Promise(resolve => setTimeout(resolve,250));
+    for (const id of [101,102,103]) {
+      if ((getComputedStyle(card(id)).display === 'none') !== hidden.includes(id)) failures.push(stage + ' ' + id);
+    }
+  }
+  await check('initial',[]);
+  open(102,'Viewed');
+  await check('stale Viewed',[101]);
+  history.pushState(null,'','?currentJobId=102');
+  await check('confirmed Viewed',[101]);
+  history.replaceState(null,'','/jobs/search-results/');
+  await check('missing ID',[101]);
+  history.replaceState(null,'','?currentJobId=102');
+  await check('restored ID',[101]);
+  open(103,'Applied');
+  await check('stale Applied',[101,102]);
+  history.pushState(null,'','?currentJobId=103');
+  await check('confirmed Applied',[101,102]);
+  card(102).setAttribute('aria-selected','true');
+  await check('late old selection',[101,102]);
+  card(102).removeAttribute('aria-selected');
+  toggle('simpleInstant');
+  await check('instant',[101,102,103]);
+  toggle('simpleInstant');
+  await check('deferred',[101,102]);
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}));
+  history.pushState(null,'','?currentJobId=102');
+  await check('keyboard',[101,103]);
+  toggle('enabled');
+  await check('disabled',[]);
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

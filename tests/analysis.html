@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens analysis checks</title>
+<main>
+  <div componentkey="SearchResultsMainContent">
+    <div componentkey="job-card-component-ref-234"><p>React Developer</p><p>Studio</p><p>Remote</p></div>
+    <div componentkey="job-card-component-ref-235"><p>Python Developer</p><p>Labs</p><p>Hybrid</p></div>
+  </div>
+  <section>
+    <a id="job-link" href="/jobs/view/234/">React Developer</a>
+    <div id="job-details">
+      <p>Requirements</p><p>React required.</p><p>5+ years of experience in software development.</p>
+      <p>English B2 required.</p><p>Salary: 120000 USD per year.</p>
+      <p>B2B contract.</p><p>Working hours: 09:00 - 17:00 CET, 40 hours per week.</p>
+    </div>
+  </section>
+</main>
+<pre id="result">RUNNING</pre>
+<script>
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.removeItem('job-lens:v1');
+  history.replaceState(null,'','/jobs/search-results/?currentJobId=234');
+</script>
+<script src="/smart.js"></script>
+<script src="/salary.js"></script>
+<script src="/history.js"></script>
+<script src="/cards.js"></script>
+<script src="/panel.js"></script>
+<script src="/related.js"></script>
+<script src="/profiles.js"></script>
+<script src="/requirements.js"></script>
+<script src="/conditions.js"></script>
+<script src="/analysis.js"></script>
+<script src="/linkedin-jobs.user.js"></script>
+<script>
+(async () => {
+  const failures = [];
+  const expect = (ok,label) => { if (!ok) failures.push(label); };
+  const settle = () => new Promise(resolve => setTimeout(resolve,240));
+  const summary = () => document.querySelector('#jl-analysis');
+  const visible = el => !!el?.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+  const field = key => summary()?.querySelector('[data-field="' + key + '"]');
+  const check = (key,pattern) => expect(visible(field(key)) && pattern.test(field(key).textContent), key);
+  async function toggle(key,on) {
+    const input = document.querySelector('#job-lens input[name="' + key + '"]');
+    if (input.checked !== on) input.click();
+    await settle();
+  }
+  async function select(id) {
+    document.querySelector('#job-lens [data-profile="' + id + '"]').click();
+    await settle();
+  }
+  async function navigate(path) {
+    history.pushState(null,'',path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await settle();
+  }
+  await settle();
+  await toggle('analysisOn',true);
+  expect(visible(summary()), 'missing analysis');
+  check('stack',/React/i);
+  check('experience',/5\+/);
+  check('languages',/B2/i);
+  check('compensation',/USD|\$/i);
+  check('contract',/B2B/i);
+  check('hours',/09:00|40/);
+  await toggle('analyzeLanguages',false);
+  expect(!visible(field('languages')), 'languages still visible');
+  check('stack',/React/i);
+  await select('frontend');
+  await toggle('analysisOn',true);
+  check('languages',/B2/i);
+  await select('main');
+  expect(!visible(field('languages')), 'main profile lost language setting');
+  await toggle('analyzeLanguages',true);
+  await navigate('/jobs/search-results/?currentJobId=235');
+  expect(!visible(summary()) || !/React|B2B/i.test(summary().textContent), 'stale job while switching');
+  const link = document.getElementById('job-link');
+  link.href = '/jobs/view/235/';
+  link.textContent = 'Python Developer';
+  document.getElementById('job-details').textContent = 'Python required. German C1 required. 3+ years of experience.';
+  await settle();
+  check('stack',/Python/i);
+  expect(!/React|B2B/i.test(summary()?.textContent || ''), 'previous job leaked');
+  expect(document.querySelectorAll('#jl-analysis').length === 1,'duplicate summary');
+  await toggle('analysisOn',false);
+  expect(!visible(summary()),'analysis still visible');
+  await toggle('analysisOn',true);
+  check('stack',/Python/i);
+  await navigate('/jobs/view/demo-236/');
+  expect(!summary(),'standalone stale description');
+  link.href='/jobs/view/demo-236/';
+  document.getElementById('job-details').textContent='React required. English C2 required.';
+  await settle();
+  check('languages',/C2/);
+  await navigate('/jobs/');
+  expect(!summary(),'analysis left outside search');
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'ERROR ' + error.stack);
+</script>

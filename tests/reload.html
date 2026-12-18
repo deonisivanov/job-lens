@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens reload after reset</title>
+<style>main p{margin:0}main>div{min-height:44px}</style>
+<main></main>
+<pre id="result">RUNNING</pre>
+<script>
+  const fixtureURL = location.href;
+  const phaseKey = 'fixture:reload';
+  const afterReload = sessionStorage.getItem(phaseKey) === 'yes';
+  sessionStorage.removeItem(phaseKey);
+  if (!afterReload) {
+    for (const storage of [localStorage,sessionStorage]) {
+      for (const key of Object.keys(storage)) if (key.startsWith('job-lens:')) storage.removeItem(key);
+    }
+    localStorage.setItem('job-lens:v1','{"hideViewed":true,"onlyNew":true}');
+  }
+  history.replaceState(null,'','/jobs/search-results/?currentJobId=101');
+  const ids = afterReload ? [101,102,103] : [101,104];
+  for (const id of ids) {
+    const card = document.createElement('div');
+    card.setAttribute('componentkey','job-card-component-ref-' + id);
+    card.innerHTML = '<p>Developer ' + id + '</p><p>Studio ' + id + '</p><p>Saved</p>';
+    document.querySelector('main').append(card);
+  }
+</script>
+<script src="/smart.js?reload=1"></script>
+<script src="/requirements.js?reload=1"></script>
+<script src="/conditions.js?reload=1"></script>
+<script src="/analysis.js?reload=1"></script>
+<script src="/panel.js?reload=1"></script>
+<script src="/salary.js?reload=1"></script>
+<script src="/history.js?reload=1"></script>
+<script src="/cards.js?reload=1"></script>
+<script src="/related.js?reload=1"></script>
+<script src="/profiles.js?reload=1"></script>
+<script src="/linkedin-jobs.user.js?reload=1"></script>
+<script>
+(async () => {
+  const wait = () => new Promise(resolve => setTimeout(resolve,600));
+  const clearButton = () => [...document.querySelectorAll('#job-lens button')].find(b => b.textContent.startsWith('Clear history'));
+  const checkEmpty = stage => {
+    const seen = JSON.parse(localStorage.getItem('job-lens:seen:v1') || '[]');
+    if (seen.length || !clearButton().textContent.includes('(0)')) throw Error(stage + ' count ' + clearButton().textContent + ' ' + seen);
+  };
+  await wait();
+  if (!afterReload) {
+    if (!clearButton().textContent.includes('(2)')) throw Error('initial history ' + clearButton().textContent);
+    const original = window.confirm;
+    window.confirm = () => true;
+    try { clearButton().click(); } finally { window.confirm = original; }
+    await wait();
+    checkEmpty('clear');
+    sessionStorage.setItem(phaseKey,'yes');
+    history.replaceState(null,'',fixtureURL);
+    location.reload();
+    return;
+  }
+  checkEmpty('reload');
+  function checkCards(stage, hidden) {
+    for (const id of ids) {
+      const card = document.querySelector('[componentkey="job-card-component-ref-' + id + '"]');
+      if ((getComputedStyle(card).display === 'none') !== hidden.includes(id)) throw Error(stage + ' card ' + id);
+    }
+  }
+  checkCards('initial Saved',[]);
+  history.replaceState(null,'','?currentJobId=103');
+  await wait();
+  checkEmpty('automatic selection');
+  history.replaceState(null,'','?currentJobId=101');
+  await wait();
+  document.querySelector('[componentkey="job-card-component-ref-102"]').click();
+  history.pushState(null,'','?currentJobId=102');
+  await wait();
+  checkCards('switched Saved',[101]);
+  document.getElementById('result').textContent = 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

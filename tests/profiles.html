@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens profile checks</title>
+<main><div componentkey="SearchResultsMainContent"></div></main>
+<pre id="result">RUNNING</pre>
+<script>
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.setItem('job-lens:v1',JSON.stringify({hideViewed:true,excludeCompaniesList:'Mine'}));
+  history.replaceState(null,'','/jobs/search-results/');
+  const cardsByTech = {};
+  const roles = ['JavaScript Full-stack Engineer','FULL STACK','Fullstack','Full‑Stack','full – stack',
+    'Front-End','NotFullstacking','JavaScript Engineer','AI Engineer'];
+  ['Angular','Java','JavaScript','React','AWS',...roles].forEach((tech,index) => {
+    const card = document.createElement('div');
+    card.setAttribute('componentkey','job-card-component-ref-' + (301 + index));
+    card.innerHTML = '<p>' + (roles.includes(tech) ? tech : tech + ' Developer') + '</p><p>Studio ' + index + '</p><p>Remote</p>';
+    document.querySelector('main > div').append(card);
+    cardsByTech[tech] = card;
+  });
+</script>
+<script src="/smart.js"></script>
+<script src="/salary.js"></script>
+<script src="/history.js"></script>
+<script src="/cards.js"></script>
+<script src="/requirements.js"></script>
+<script src="/conditions.js"></script>
+<script src="/analysis.js"></script>
+<script src="/panel.js"></script>
+<script src="/related.js"></script>
+<script src="/profiles.js"></script>
+<script src="/linkedin-jobs.user.js"></script>
+<script>
+(async () => {
+  const failures = [];
+  const expect = (ok, label) => { if (!ok) failures.push(label); };
+  const settle = () => new Promise(resolve => setTimeout(resolve,200));
+  const field = key => document.querySelector('#job-lens [name="' + key + '"]');
+  const hidden = tech => getComputedStyle(cardsByTech[tech]).display === 'none';
+  function checkRoles(stage, expected) {
+    for (const role of roles) {
+      expect(cardsByTech[role].hasAttribute('data-ljf-highlight') === expected.includes(role), stage + ' ' + role);
+    }
+  }
+  async function editTitles(value) {
+    const input = field('profileTitles');
+    input.value = value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    await settle();
+  }
+  const lists = ['priorityList','profileHighlightList','relatedWords'];
+  const snapshot = () => lists.map(key => field(key).value);
+  const mainPrefs = () => field('hideViewed').checked && field('excludeCompaniesList').value === 'Mine';
+  async function select(profile) {
+    document.querySelector('#job-lens [data-profile="' + profile + '"]').click();
+    await settle();
+    if (profile !== 'main') {
+      for (const key of lists) expect(field(key).value.trim(), profile + ' missing ' + key);
+    }
+  }
+  await settle();
+  expect(mainPrefs(), 'initial main preferences');
+  const initial = snapshot();
+  const initialTitles = field('profileTitles').value;
+  await select('frontend');
+  checkRoles('frontend',['Front-End']);
+  expect(hidden('Angular'), 'frontend Angular');
+  expect(!hidden('React') && /React/i.test(cardsByTech.React.querySelector('[data-jl-extras] .jl-priority')?.textContent || ''), 'frontend React priority');
+  const edited = snapshot().map((value,index) => value + ', TestToken' + index);
+  lists.forEach((key,index) => {
+    field(key).value = edited[index];
+    field(key).dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await settle();
+  await select('fullstack');
+  checkRoles('fullstack',roles.slice(0,5));
+  const originalTitles = field('profileTitles').value;
+  await editTitles('');
+  checkRoles('blank titles',[]);
+  expect(cardsByTech.AWS.hasAttribute('data-ljf-highlight'), 'blank titles preserve skill highlights');
+  await editTitles(originalTitles);
+  checkRoles('reset titles',roles.slice(0,5));
+  await editTitles('React');
+  checkRoles('React title includes Frontend',['Front-End']);
+  await editTitles(originalTitles);
+  expect(hidden('Java') && !hidden('JavaScript'), 'Java vs JavaScript');
+  expect(!hidden('AWS') && cardsByTech.AWS.hasAttribute('data-ljf-highlight'), 'fullstack AWS highlight');
+  expect(snapshot().every(value => !value.includes('TestToken')), 'fullstack isolation');
+  const fullstack = snapshot();
+  await select('ai');
+  checkRoles('ai',['AI Engineer']);
+  expect(snapshot().some((value,index) => value !== fullstack[index]), 'AI preset differs');
+  expect(snapshot().every(value => !value.includes('TestToken')), 'AI isolation');
+  await select('frontend');
+  expect(snapshot().every((value,index) => value === edited[index]), 'saved frontend edits');
+  await select('main');
+  checkRoles('main',[]);
+  expect(field('profileTitles').value === initialTitles, 'main titles restored');
+  expect(mainPrefs() && snapshot().every((value,index) => value === initial[index]), 'main restored');
+  expect(!hidden('Angular') && !hidden('Java'), 'main visibility restored');
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'ERROR ' + error.stack);
+</script>

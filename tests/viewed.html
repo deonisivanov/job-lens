@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens active viewed result</title>
+<main>
+  <div componentkey="job-card-component-ref-101"><p>React Developer</p><p>Studio A</p><p>Viewed</p><p>Promoted</p></div>
+  <div componentkey="job-card-component-ref-102"><p>Frontend Developer</p><p>Studio B</p><p>Viewed</p></div>
+  <div componentkey="job-card-component-ref-103"><p>Full Stack Engineer</p><p>Studio C</p><p>Remote</p></div>
+</main>
+<pre id="result">RUNNING</pre>
+<script>
+  localStorage.removeItem('job-lens:opened:v1');
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.setItem('job-lens:v1','{"hideViewed":true}');
+  history.replaceState(null, '', '/jobs/search-results/?currentJobId=101');
+</script>
+<script src="/smart.js?reset=076"></script>
+<script src="/requirements.js?reset=076"></script>
+<script src="/conditions.js?reset=076"></script>
+<script src="/analysis.js?reset=076"></script>
+<script src="/panel.js?reset=076"></script>
+<script src="/salary.js?reset=076"></script>
+<script src="/history.js?reset=076"></script>
+<script src="/cards.js?reset=076"></script>
+<script src="/related.js?reset=076"></script>
+<script src="/profiles.js?reset=076"></script>
+<script src="/linkedin-jobs.user.js?reset=076"></script>
+<script>
+(async () => {
+  const failures = [];
+  const card = id => document.querySelector('[componentkey="job-card-component-ref-' + id + '"]');
+  const toggle = key => document.querySelector('#job-lens [name="' + key + '"]').click();
+  async function check(stage, hidden) {
+    await new Promise(resolve => setTimeout(resolve,250));
+    for (const id of [101,102,103]) {
+      if ((getComputedStyle(card(id)).display === 'none') !== hidden.includes(id)) failures.push(stage + ' card ' + id);
+    }
+    const summary = document.querySelector('#job-lens summary').textContent;
+    if (!summary.endsWith('Hidden ' + hidden.length)) failures.push(stage + ' count ' + summary);
+  }
+  await check('initial',[102]);
+  history.pushState(null,'','?currentJobId=102');
+  await check('switch',[101]);
+  history.back();
+  await check('back',[102]);
+  history.pushState(null,'','?currentJobId=103');
+  await check('before status',[101,102]);
+  card(103).querySelector('p:nth-child(3)').textContent = 'Viewed';
+  await check('late viewed',[101,102]);
+  card(103).replaceWith(card(103).cloneNode(true));
+  await check('replacement',[101,102]);
+  history.pushState(null,'','?currentJobId=101');
+  await check('leave viewed',[102,103]);
+  toggle('hidePromoted');
+  await check('independent promoted',[101,102,103]);
+  toggle('hideViewed');
+  await check('viewed off',[101]);
+  toggle('hidePromoted');
+  await check('both off',[]);
+  history.pushState(null,'','/jobs/search-results/');
+  toggle('hideViewed');
+  const child=document.createElement('button');
+  card(102).append(child);
+  child.setAttribute('aria-selected','true');
+  await check('nested selected',[101,103]);
+  child.removeAttribute('aria-selected');
+  await check('unselected',[101,102,103]);
+  card(103).classList.add('jobs-search-results__list-item--active');
+  await check('active class',[101,102]);
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

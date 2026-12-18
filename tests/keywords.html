@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens simple keyword exclusions</title>
+<main></main>
+<pre id="result">RUNNING</pre>
+<script>
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.setItem('job-lens:v1',JSON.stringify({
+    simpleMode:true,simpleViewed:false,excludeKeywords:true,excludeKeywordsList:'Ruby'
+  }));
+  history.replaceState(null,'','/jobs/search-results/');
+  const cards = new Map();
+  const pythonTitles = ['Python Full Stack Developer','Senior Backend Engineer (Python / Node.js)'];
+  ['Java','JavaScript','Python','C#','C Sharp','CSharp','React','Ruby',...pythonTitles,'Frontend'].forEach((tech,index) => {
+    const card = document.createElement('div');
+    card.setAttribute('componentkey','job-card-component-ref-' + (101 + index));
+    const title = pythonTitles.includes(tech) ? tech : tech + ' Developer';
+    const company = tech === 'Frontend' ? 'Python Studio' : 'Studio ' + index;
+    card.innerHTML = '<p>' + title + '</p><p>' + company + '</p><p>Viewed</p>';
+    document.querySelector('main').append(card);
+    cards.set(tech,card);
+  });
+</script>
+<script src="/smart.js?keywords=1"></script>
+<script src="/requirements.js?keywords=1"></script>
+<script src="/conditions.js?keywords=1"></script>
+<script src="/analysis.js?keywords=1"></script>
+<script src="/panel.js?keywords=1"></script>
+<script src="/salary.js?keywords=1"></script>
+<script src="/history.js?keywords=1"></script>
+<script src="/cards.js?keywords=1"></script>
+<script src="/related.js?keywords=1"></script>
+<script src="/profiles.js?keywords=1"></script>
+<script src="/linkedin-jobs.user.js?keywords=1"></script>
+<script>
+(async () => {
+  const failures = [];
+  const edit = text => {
+    const input = document.querySelector('#job-lens textarea[name=simpleExcludeList]');
+    input.value = text;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  async function check(stage,hidden) {
+    await new Promise(resolve => setTimeout(resolve,300));
+    for (const [tech,card] of cards) {
+      if ((getComputedStyle(card).display === 'none') !== hidden.includes(tech)) failures.push(stage + ' ' + tech);
+    }
+  }
+  await check('initial',[]);
+  edit('JAVA, Python\nC Sharp');
+  const excludedTitles = ['Java','Python','C#','C Sharp','CSharp',...pythonTitles];
+  await check('titles only, ignore company',excludedTitles);
+  history.pushState(null,'','?currentJobId=107');
+  document.body.insertAdjacentHTML('beforeend','<section><a href="/jobs/view/107/">React Developer</a><div id="job-details">We require Python experience.</div></section>');
+  await check('ignore description',excludedTitles);
+  edit('C#');
+  await check('remove Python',['C#','C Sharp','CSharp']);
+  edit('');
+  await check('empty',[]);
+  edit('Java');
+  await check('Java',['Java']);
+  document.querySelector('#job-lens .jl-mode button:last-child').click();
+  await check('advanced',['Ruby']);
+  document.querySelector('#job-lens .jl-mode button:first-child').click();
+  await check('restored',['Java']);
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

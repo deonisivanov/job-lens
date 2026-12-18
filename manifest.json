@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Job Lens",
+  "version": "0.8.5",
+  "description": "Filter LinkedIn job listings by title, status and requirements. Customize cards and review job descriptions locally.",
+  "content_scripts": [{
+    "matches": ["https://www.linkedin.com/jobs/*"],
+    "js": ["smart.js", "salary.js", "history.js", "cards.js", "requirements.js", "conditions.js", "analysis.js", "panel.js", "related.js", "profiles.js", "linkedin-jobs.user.js"],
+    "run_at": "document_start"
+  }]
+}

@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens simple mode</title>
+<style>main p{margin:0}</style>
+<main></main>
+<pre id="result">RUNNING</pre>
+<script>
+  const fixtureURL = location.href;
+  const phaseKey = 'fixture:simple';
+  const afterReload = sessionStorage.getItem(phaseKey) === 'yes';
+  sessionStorage.removeItem(phaseKey);
+  if (!afterReload) {
+    for (const storage of [localStorage,sessionStorage]) {
+      for (const key of Object.keys(storage)) if (key.startsWith('job-lens:')) storage.removeItem(key);
+    }
+    localStorage.setItem('job-lens:v1',JSON.stringify({
+      hideApplied:false, hideViewed:false, techBadges:true, compact:true,
+      excludeCompanies:true, excludeCompaniesList:'Studio 105',
+      highlightKeywords:true, highlightKeywordsList:'React'
+    }));
+  }
+  history.replaceState(null,'','/jobs/search-results/?currentJobId=101');
+  const cards = new Map();
+  ['Applied','Viewed','Promoted','Easy Apply','Saved','Remote'].forEach((status,index) => {
+    const id = 101 + index;
+    const card = document.createElement('div');
+    card.setAttribute('componentkey','job-card-component-ref-' + id);
+    card.innerHTML = '<p>React Developer</p><p>Studio ' + id + '</p><p>' + status + '</p>';
+    document.querySelector('main').append(card);
+    cards.set(id,card);
+  });
+</script>
+<script src="/smart.js?simple=1"></script>
+<script src="/requirements.js?simple=1"></script>
+<script src="/conditions.js?simple=1"></script>
+<script src="/analysis.js?simple=1"></script>
+<script src="/panel.js?simple=1"></script>
+<script src="/salary.js?simple=1"></script>
+<script src="/history.js?simple=1"></script>
+<script src="/cards.js?simple=1"></script>
+<script src="/related.js?simple=1"></script>
+<script src="/profiles.js?simple=1"></script>
+<script src="/linkedin-jobs.user.js?simple=1"></script>
+<script>
+(async () => {
+  const expect = (ok, label) => { if (!ok) throw Error(label); };
+  const field = key => document.querySelector('#job-lens [name="' + key + '"]');
+  const mode = simple => document.querySelector('#job-lens .jl-mode button:' + (simple ? 'first' : 'last') + '-child');
+  const toggle = key => field(key).click();
+  const checked = key => field(key).checked ?? (field(key).getAttribute('aria-pressed') === 'true');
+  const settle = () => new Promise(resolve => setTimeout(resolve,220));
+  async function check(stage, hidden, advanced=false) {
+    await settle();
+    for (const [id,card] of cards) {
+      expect((getComputedStyle(card).display === 'none') === hidden.includes(id),stage + ' visibility ' + id);
+    }
+    const card = cards.get(106);
+    expect(!!card.querySelector('[data-jl-extras]') === advanced,stage + ' badges');
+    expect(card.hasAttribute('data-ljf-compact') === advanced,stage + ' compact');
+    expect(card.hasAttribute('data-ljf-highlight') === advanced,stage + ' highlights');
+  }
+  await settle();
+  document.querySelector('#job-lens').open = true;
+  if (!afterReload) {
+    expect(mode(false).getAttribute('aria-pressed') === 'true','advanced default');
+    await check('advanced',[105],true);
+    mode(true).click();
+    await check('active Applied',[102]);
+    for (const key of ['simpleApplied','simpleViewed','simplePromoted','simpleEasyApply','simpleInstant']) {
+      expect(checked(key) === ['simpleApplied','simpleViewed'].includes(key),'default ' + key);
+    }
+    toggle('simpleInstant');
+    await check('instant Applied',[101,102]);
+    toggle('simpleApplied');
+    await check('Applied off',[102]);
+    toggle('simpleApplied');
+    history.pushState(null,'','?currentJobId=102');
+    await check('instant Viewed',[101,102]);
+    toggle('simpleInstant');
+    await check('active Viewed',[101]);
+    toggle('simpleInstant');
+    toggle('simpleViewed');
+    await check('Viewed off',[101]);
+    toggle('simpleViewed');
+    toggle('simplePromoted');
+    await check('Promoted',[101,102,103]);
+    toggle('simpleEasyApply');
+    await check('Easy Apply',[101,102,103,104]);
+    toggle('enabled');
+    await check('master off',[]);
+    toggle('enabled');
+    await check('master on',[101,102,103,104]);
+    sessionStorage.setItem(phaseKey,'yes');
+    history.replaceState(null,'',fixtureURL);
+    location.reload();
+    return;
+  }
+  expect(mode(true).getAttribute('aria-pressed') === 'true','simple persisted');
+  await check('reloaded',[101,102,103,104]);
+  mode(false).click();
+  await check('advanced restored',[105],true);
+  expect(!checked('hideApplied') && !checked('hideViewed') && checked('excludeCompanies'),'independent preferences');
+  mode(true).click();
+  await check('simple restored',[101,102,103,104]);
+  document.getElementById('result').textContent = 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'FAIL ' + error.stack);
+</script>

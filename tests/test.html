@@ -1,0 +1,187 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Job Lens checks</title>
+<main>
+  <ul><li id="classic" class="scaffold-layout__list-item"><span class="job-card-container__footer-job-state">Applied</span></li></ul>
+  <div id="both" componentkey="job-card-component-ref-123"><div componentkey="job-card-component-ref-123"><p>Developer</p><p>Example</p><p>Applied</p><p>Promoted</p></div></div>
+  <div id="seen" componentkey="job-card-component-ref-124"><p>Frontend</p><p>Acme</p><p>Viewed</p></div>
+  <div id="fresh" componentkey="job-card-component-ref-125"><p>Applied AI Engineer</p><p>Acme Labs</p><p>Easy Apply</p></div>
+  <div id="again" componentkey="job-card-component-ref-126"><p>Backend</p><p>Another</p><p>Reposted 2 days ago</p></div>
+</main>
+<pre id="result">RUNNING</pre>
+<script>
+  localStorage.removeItem('job-lens:profiles:v1');
+  localStorage.removeItem('job-lens:simple:v1');
+  localStorage.removeItem('job-lens:simple-opened:v1');
+  sessionStorage.removeItem('job-lens:mode:v1');
+  sessionStorage.removeItem('job-lens:active:v1');
+  localStorage.removeItem('job-lens:v1');
+  localStorage.removeItem('job-lens:marks:v1:235');
+  localStorage.setItem('job-lens:seen:v1','["124"]');
+  history.replaceState(null, '', '/jobs/search-results/');
+</script>
+<script src="/smart.js"></script>
+<script src="/requirements.js"></script>
+<script src="/conditions.js"></script>
+<script src="/analysis.js"></script>
+<script src="/panel.js"></script>
+<script src="/salary.js"></script>
+<script src="/history.js"></script>
+<script src="/cards.js"></script>
+<script src="/related.js"></script>
+<script src="/profiles.js"></script>
+<script src="/linkedin-jobs.user.js"></script>
+<script>
+(async () => {
+  const failures = [];
+  const expect = (ok, label) => { if (!ok) failures.push(label); };
+  const field = key => document.querySelector('#job-lens [name="' + key + '"]');
+  function toggle(key, value) {
+    if (value !== undefined) {
+      const area = field(key + 'List');
+      area.value = value;
+      area.dispatchEvent(new Event('input', {bubbles:true}));
+    }
+    field(key).click();
+  }
+  async function check(stage, hidden = [], highlights = []) {
+    await new Promise(resolve => setTimeout(resolve, 150));
+    for (const card of document.querySelectorAll('main [id]')) {
+      expect((getComputedStyle(card).display === 'none') === hidden.includes(card.id), stage + ' visibility ' + card.id);
+      expect(card.hasAttribute('data-ljf-highlight') === highlights.includes(card.id), stage + ' highlight ' + card.id);
+    }
+  }
+  {
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    await wait(150);
+    const panel = document.querySelector('#job-lens');
+    panel.open = true;
+    const boxes = [...panel.querySelectorAll('input[type=checkbox]')];
+    const state = () => boxes.map(box => box.checked).join();
+    const before = state();
+    const tips = new Set();
+    const tipFor = box => document.getElementById(box.getAttribute('aria-describedby'));
+    for (const box of boxes) {
+      const tip = tipFor(box);
+      expect(box.closest('label') && tip?.matches('[role=tooltip]') && !tips.has(tip), box.name + ' tooltip');
+      tips.add(tip);
+    }
+    const box = field('hideApplied'), label = box.closest('label'), tip = tipFor(box);
+    const visible = () => tip.checkVisibility({opacityProperty:true, visibilityProperty:true});
+    label.dispatchEvent(new MouseEvent('mouseenter'));
+    await wait(350);
+    expect(visible() && /Applied/i.test(tip.textContent), 'hover tooltip');
+    label.dispatchEvent(new MouseEvent('mouseleave'));
+    await wait(200);
+    expect(!visible(), 'leave tooltip');
+    box.focus();
+    await wait(350);
+    expect(visible(), 'focus tooltip');
+    box.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+    await wait(200);
+    expect(!visible() && state() === before, 'escape tooltip without changing filters');
+    box.blur();
+    panel.open = false;
+  }
+  await check('default', ['classic','both']);
+  const keys = ['hideApplied','hideViewed','hidePromoted','hideReposted','excludeCompanies','excludeKeywords','highlightKeywords'];
+  for (const key of keys) expect(field(key).checked === (key === 'hideApplied'), key + ' default');
+  toggle('hidePromoted');
+  await check('overlap', ['classic','both']);
+  expect(document.querySelector('#job-lens summary').textContent.endsWith(' 2'), 'unique count');
+  toggle('enabled');
+  await check('master off');
+  toggle('enabled');
+  toggle('hideApplied');
+  await check('promoted only', ['both']);
+  toggle('hideViewed');
+  toggle('hideReposted');
+  await check('statuses', ['both','seen','again']);
+  for (const key of keys.slice(1,4)) toggle(key);
+  toggle('excludeCompanies', 'acme');
+  toggle('excludeKeywords', 'BACKEND');
+  toggle('highlightKeywords', 'ai engineer');
+  await check('lists', ['seen','again'], ['fresh']);
+  const saved = localStorage.getItem('job-lens:v1');
+  expect(saved && ['acme','backend','ai engineer'].every(word => saved.toLowerCase().includes(word)), 'saved lists');
+  for (const key of keys.slice(4)) toggle(key);
+  await check('disabled');
+  toggle('hideApplied');
+  toggle('highlightKeywords');
+  document.querySelector('#both p:nth-child(3)').firstChild.data = 'Viewed';
+  document.querySelector('main').insertAdjacentHTML('beforeend','<div id="added" componentkey="job-card-component-ref-127"><p>Dev</p><p>Other</p><p>Applied</p></div>');
+  await check('dynamic', ['classic','added'], ['fresh']);
+  history.replaceState(null, '', '?hideApplied=false');
+  await check('override', [], ['fresh']);
+  history.replaceState(null, '', '/jobs/search-results/');
+  await check('stripped', [], ['fresh']);
+  window.dispatchEvent(new StorageEvent('storage',{key:'job-lens:profiles:v1'}));
+  await check('cross-tab overrides', [], ['fresh']);
+  toggle('onlyNew');
+  await check('history',['seen'],['fresh']);
+  toggle('onlyNew');
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    '<div id="copy" componentkey="job-card-component-ref-124"><p>Frontend</p><p>Acme</p><p>Viewed</p></div>'+
+    '<div id="pay" componentkey="job-card-component-ref-234"><p>Angular Developer</p><p>Example Staffing</p><p>Remote</p><p>50K EUR/yr - 70K EUR/yr</p></div>');
+  toggle('hideDuplicates');
+  toggle('hideAgencies');
+  await check('extra',['copy','pay'],['fresh']);
+  toggle('hideAgencies');
+  toggle('excludeTech','Angular');
+  await check('tech',['copy','pay'],['fresh']);
+  toggle('excludeTech');
+  function set(key,value){field(key).value=value;field(key).dispatchEvent(new Event('input'))}
+  set('currency','EUR');set('period','year');set('minSalary','71000');toggle('minSalaryOn');
+  await check('salary',['copy','pay'],['fresh']);
+  toggle('minSalaryOn');
+  history.replaceState(null,'','?currentJobId=234');
+  document.body.insertAdjacentHTML('beforeend','<section><a href="/jobs/view/234/">Angular Developer</a><div id="job-details">Polish required. Minimum 7 years of experience.</div></section>');
+  toggle('excludeLanguages','polish');
+  await check('language',['copy','pay'],['fresh']);
+  toggle('excludeLanguages');
+  set('maxYears','5');toggle('maxYearsOn');
+  await check('experience',['copy','pay'],['fresh']);
+  {
+    document.querySelector('main').insertAdjacentHTML('beforeend',
+      '<div id="react" componentkey="job-card-component-ref-235"><p>React Developer</p><p>Studio</p><p>$50/hr - $100/hr</p><p>Posted 2 hours ago</p></div>');
+    const card = document.querySelector('#react');
+    const extras = () => card.querySelector('[data-jl-extras]')?.textContent || '';
+    const action = name => card.querySelector('[data-jl-extras] button[data-action="' + name + '"]');
+    const settle = () => new Promise(resolve => setTimeout(resolve, 150));
+    const options = ['techBadges','salaryHighlight','freshJobs','negativeKeywords','quickActions','customLabels'];
+    const initial = options.filter(key => field(key).checked);
+    for (const key of options.slice(0,3)) if (!field(key).checked) toggle(key);
+    await settle();
+    expect(getComputedStyle(card).display !== 'none' && /react/i.test(extras()), 'tech badge');
+    expect(extras().includes('$50') && extras().includes('$100'), 'salary badge');
+    toggle('techBadges');
+    if (field('negativeKeywords').checked) toggle('negativeKeywords');
+    toggle('negativeKeywords','react');
+    for (const key of ['quickActions','customLabels']) if (!field(key).checked) toggle(key);
+    await settle();
+    expect(/react/i.test(extras()), 'negative keyword');
+    expect(/Under 24h/i.test(extras()), 'fresh job');
+    action('star').click();
+    await settle();
+    expect(action('star').textContent.includes('★'), 'starred');
+    const prompt = window.prompt;
+    try {
+      window.prompt = () => 'Priority';
+      action('labels').click();
+      await settle();
+      expect(/priority/i.test(extras()), 'custom label');
+    } finally { window.prompt = prompt; }
+    for (const key of options) if (field(key).checked) toggle(key);
+    await settle();
+    expect(!card.querySelector('[data-jl-extras]'), 'extras cleanup');
+    card.remove();
+    for (const key of initial) toggle(key);
+  }
+  toggle('compact');
+  expect(document.querySelector('#fresh').hasAttribute('data-ljf-compact'),'compact');
+  history.replaceState(null, '', '/feed/');
+  await check('feed');
+  expect(!document.getElementById('job-lens'), 'panel cleanup');
+  document.getElementById('result').textContent = failures.length ? 'FAIL ' + failures.join(', ') : 'PASS';
+})().catch(error => document.getElementById('result').textContent = 'ERROR ' + error.stack);
+</script>
